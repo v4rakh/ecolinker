@@ -52,6 +52,9 @@ scan:
 	@NO_COLOR=1 $(GRYPE) -v -o table --file bin/grype.txt --fail-on critical bin/ || true
 	@cat ./bin/grype.txt
 
+security:
+	govulncheck ./...
+
 build-local:
 	$(GO) build -trimpath -ldflags="-s -w" -o ${BIN_DIR}/ecolinker-${GOOS}-${GOARCH} ${CMD_GO_FILES}
 
@@ -76,4 +79,4 @@ build-windows-amd64:
 build-windows-arm64:
 	GOOS=windows GOARCH=arm64 $(GO) build -trimpath -ldflags="-s -w" -o ${BIN_DIR}/ecolinker-windows-arm64 ${CMD_GO_FILES}
 
-.PHONY: clean dependencies generate build build-local build-all build-darwin-amd64 build-darwin-arm64 build-freebsd-amd64 build-freebsd-arm64 build-linux-amd64 build-linux-arm64 build-windows-amd64 build-windows-arm64 checkstyle checkstyle-fix scan test test-coverage run
+.PHONY: clean dependencies generate build build-local build-all build-darwin-amd64 build-darwin-arm64 build-freebsd-amd64 build-freebsd-arm64 build-linux-amd64 build-linux-arm64 build-windows-amd64 build-windows-arm64 checkstyle checkstyle-fix scan security test test-coverage run

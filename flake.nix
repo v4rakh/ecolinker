@@ -31,6 +31,7 @@
               version = version;
               pwd = ./.;
               src = ./.;
+              go = pkgs.go_1_26;
               doCheck = false;
               vendorHash = "sha256-lu28fn/1k8MDrsHTlg9zme1fd/kB1awlykIYGoOZzF8=";
               ldflags = [
@@ -44,8 +45,9 @@
             packages = with pkgs; [
               git-cliff
               gnumake
-              go
+              go_1_26
               golangci-lint
+              govulncheck
               grype
             ];
           };
