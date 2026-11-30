@@ -35,4 +35,13 @@
             matchPackageNames: ["github.com/go-co-op/gocron{/,}**"],
         },
     ],
+    postUpgradeTasks: {
+        commands: [
+            "flakehash .#default",
+        ],
+        fileFilters: [
+            "flake.nix",
+        ],
+        executionMode: "branch",
+    },
 }
