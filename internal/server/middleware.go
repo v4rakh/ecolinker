@@ -23,8 +23,12 @@ const (
 	headerAppVersion = "X-App-Version"
 )
 
-// middlewareCors applies CORS configuration
+// middlewareCors applies CORS configuration, without any allowed origin browsers only allow same-origin access
 func middlewareCors(c *config.Cors) gin.HandlerFunc {
+	if len(c.AllowOrigins) == 0 {
+		return func(c *gin.Context) { c.Next() }
+	}
+
 	return cors.New(cors.Config{
 		AllowOrigins:     c.AllowOrigins,
 		AllowMethods:     c.AllowMethods,

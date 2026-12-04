@@ -3,6 +3,7 @@ package config
 import (
 	"testing"
 
+	"git.myservermanager.com/varakh/ecolinker/internal/server/constant"
 	"git.myservermanager.com/varakh/ecolinker/internal/server/validate"
 	"github.com/sethvargo/go-envconfig/v2"
 	"github.com/stretchr/testify/require"
@@ -41,7 +42,7 @@ func TestValidateCors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := validateCors(&Cors{AllowOrigins: tt.origins})
+			err := validateCors(&Cors{AllowOrigins: tt.origins}, constant.ConfigAuthModeBasicSingle)
 			if tt.wantErr {
 				require.Error(t, err)
 				return
@@ -97,4 +98,10 @@ func TestAuthModesWithoutCredentials(t *testing.T) {
 	auth = Auth{}
 	require.NoError(t, envconfig.Process(t.Context(), &auth))
 	require.NoError(t, validate.ValidOrError(auth))
+}
+
+func TestValidateCorsRejectsAllowAllWithoutAuthentication(t *testing.T) {
+	require.Error(t, validateCors(&Cors{AllowOrigins: []string{"*"}}, constant.ConfigAuthModeNone))
+	require.NoError(t, validateCors(&Cors{AllowOrigins: []string{"https://app.example.com"}}, constant.ConfigAuthModeNone))
+	require.NoError(t, validateCors(&Cors{}, constant.ConfigAuthModeNone))
 }

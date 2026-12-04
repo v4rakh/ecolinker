@@ -164,8 +164,20 @@ func (s *Server) Start(ctx context.Context) {
 	apiAuthGroup.GET("/ecoflow/devices/:sn/batteries", ecoFlowHandler.Batteries)
 
 	// start servers (run in separate goroutines)
-	appSrv := s.newServer(appRouter, fmt.Sprintf("%s:%d", cfg.Server.Listen, cfg.Server.Port), cfg.Server.ReadHeaderTimeout)
-	prometheusSrv := s.newServer(promRouter, fmt.Sprintf("%s:%d", cfg.Prometheus.Listen, cfg.Prometheus.Port), cfg.Server.ReadHeaderTimeout)
+	var appHandler, prometheusHandler http.Handler = appRouter, promRouter
+	if constant.ConfigAuthModeNone == cfg.Auth.AuthMethod {
+		if appHandler, err = browserProtection(appRouter, cfg.Server.AllowedHosts, cfg.Cors.AllowOrigins); err != nil {
+			log.Fatal().Err(err).Msg("Server protection initialization failed")
+		}
+		if !cfg.Prometheus.SecureTokenEnabled {
+			if prometheusHandler, err = browserProtection(promRouter, cfg.Server.AllowedHosts, cfg.Cors.AllowOrigins); err != nil {
+				log.Fatal().Err(err).Msg("Prometheus server protection initialization failed")
+			}
+		}
+	}
+
+	appSrv := s.newServer(appHandler, fmt.Sprintf("%s:%d", cfg.Server.Listen, cfg.Server.Port), cfg.Server.ReadHeaderTimeout)
+	prometheusSrv := s.newServer(prometheusHandler, fmt.Sprintf("%s:%d", cfg.Prometheus.Listen, cfg.Prometheus.Port), cfg.Server.ReadHeaderTimeout)
 
 	s.startServer(appSrv, cfg.Server)
 
@@ -207,15 +219,15 @@ func (s *Server) Start(ctx context.Context) {
 	}
 }
 
-func (s *Server) newServer(r *gin.Engine, address string, readHeaderTimeout time.Duration) *http.Server {
-	if r == nil || address == "" {
-		log.Fatal().Msg("Failed to create server, engine or address is nil")
+func (s *Server) newServer(h http.Handler, address string, readHeaderTimeout time.Duration) *http.Server {
+	if h == nil || address == "" {
+		log.Fatal().Msg("Failed to create server, handler or address is nil")
 		return nil
 	}
 
 	return &http.Server{
 		Addr:              address,
-		Handler:           r,
+		Handler:           h,
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 }

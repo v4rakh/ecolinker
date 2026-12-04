@@ -32,6 +32,10 @@ Furthermore, EcoLinker can act as a forwarder for all messages from EcoFlow's MQ
 By default, EcoLinker's functionality is not secured. It can be secured by enabling basic authentication (even
 multiple credentials are possible).
 
+Without authentication, websites you visit can't use your browser to access EcoLinker. For this, EcoLinker only accepts
+requests to IP addresses, `localhost` and names without a dot (e.g., `http://ecolinker:8080`). To use a domain, also for
+scraping metrics, add it to `SERVER_ALLOWED_HOSTS`.
+
 ## Usage
 
 If you have not set up EcoLinker yet, see [prerequisite](#prerequisite) and
@@ -375,6 +379,8 @@ You need a proper load balancer which routes incoming traffic to all of your ins
 
 The following examples use `nginx` as reverse proxy and Let's Encrypt for transport encryption (https).
 
+Without authentication, add your domain to `SERVER_ALLOWED_HOSTS`, e.g., `SERVER_ALLOWED_HOSTS=ecolinker.domain.tld`.
+
 ### (Sub)Domain
 
 Most likely, this is the default setup and used for the majority of deployments. _ecolinker_ is deployed as a single
@@ -706,6 +712,7 @@ The following table describe most important configuration values.
 | `BASIC_AUTH_USER`                 | For auth mode `basic_single`: Username for login. The user name                                                                                                                                                       |
 | `BASIC_AUTH_PASSWORD`             | For auth mode `basic_single`: User's password for login. The user's password                                                                                                                                          |
 | `BASIC_AUTH_CREDENTIALS`          | For auth mode `basic_credentials`: list of semicolon separated credentials, e.g. `username1\|password1;username2\|password2`. Not set by default, you need to explicitly set it.                                      |
+| `CORS_ALLOW_ORIGINS`              | Origins of other websites which may access EcoLinker from a browser (comma-separated), e.g. `https://app.domain.tld`. `*` allows all and requires authentication. Not set by default, which allows none.              |
 | `DB_POSTGRES_HOST`                | The postgres host. Postgres host address, defaults to `localhost`                                                                                                                                                     |
 | `DB_POSTGRES_NAME`                | The postgres database name. Postgres database name                                                                                                                                                                    |
 | `DB_POSTGRES_PASSWORD`            | The postgres password. Postgres user password                                                                                                                                                                         |
@@ -723,6 +730,7 @@ The following table describe most important configuration values.
 | `PROMETHEUS_METRICS_PATH`         | Defines the metrics endpoint path. Defaults to `/metrics` (adheres to `PROMETHEUS_BASE_PATH`)                                                                                                                         |
 | `PROMETHEUS_SECURE_TOKEN_ENABLED` | If Prometheus metrics endpoint is protected by a token when enabled (**recommended**). Defaults to `false`                                                                                                            |
 | `PROMETHEUS_SECURE_TOKEN`         | The token securing the metrics endpoint when enabled (**recommended**)                                                                                                                                                |
+| `SERVER_ALLOWED_HOSTS`            | Domains EcoLinker is reachable at (comma-separated), required when using one with `AUTH_MODE` set to `none`. Not set by default.                                                                                      |
 | `SERVER_BASE_PATH`                | Server's base path. Defaults to `/`, must always end with trailing slash                                                                                                                                              |
 | `SERVER_LISTEN`                   | Server's listen address. Defaults to empty which equals `0.0.0.0`                                                                                                                                                     |
 | `SERVER_PORT`                     | Port. Defaults to `8080`                                                                                                                                                                                              |

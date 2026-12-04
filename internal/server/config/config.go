@@ -94,6 +94,7 @@ type MqttForward struct {
 type Server struct {
 	Port              int           `env:"SERVER_PORT,default=8080"               validate:"gte=1"`
 	Listen            string        `env:"SERVER_LISTEN"`
+	AllowedHosts      []string      `env:"SERVER_ALLOWED_HOSTS"`
 	BasePath          string        `env:"SERVER_BASE_PATH,default=/"             validate:"required"`
 	TlsEnabled        bool          `env:"SERVER_TLS_ENABLED,default=false"`
 	TlsCertPath       string        `env:"SERVER_TLS_CERT_PATH"`
@@ -104,7 +105,7 @@ type Server struct {
 
 type Cors struct {
 	AllowCredentials bool     `env:"CORS_ALLOW_CREDENTIALS,default=true"`
-	AllowOrigins     []string `env:"CORS_ALLOW_ORIGINS,default=*"`
+	AllowOrigins     []string `env:"CORS_ALLOW_ORIGINS"`
 	AllowMethods     []string `env:"CORS_ALLOW_METHODS,default=HEAD,GET,POST,PUT,PATCH,DELETE,OPTIONS"`
 	AllowHeaders     []string `env:"CORS_ALLOW_HEADERS,default=Authorization,Content-Type"`
 	ExposeHeaders    []string `env:"CORS_EXPOSE_HEADERS,default=*"`
@@ -185,7 +186,7 @@ func LoadFromEnvironment(ctx context.Context) (*Configuration, *gorm.DB) {
 		log.Fatal().Err(err).Msg("Cannot validate configuration")
 	}
 
-	if err = validateCors(c.Cors); err != nil {
+	if err = validateCors(c.Cors, c.Auth.AuthMethod); err != nil {
 		log.Fatal().Err(err).Msg("Cannot validate CORS configuration")
 	}
 
@@ -383,11 +384,14 @@ func validateLock(c *Lock) error {
 // validateCors rejects origin lists which do not mean what they appear to mean. gin-contrib/cors turns
 // any "*" entry into allow-all, matches a slash-delimited entry as an UNANCHORED regular expression, and
 // ignores a "*" inside an entry entirely unless AllowWildcard is set, which ecolinker does not set.
-func validateCors(c *Cors) error {
+func validateCors(c *Cors, authMethod constant.ConfigAuthMode) error {
 	for _, origin := range c.AllowOrigins {
 		if origin == corsOriginAll {
 			if len(c.AllowOrigins) > 1 {
 				return fmt.Errorf("'%s' in CORS_ALLOW_ORIGINS allows every origin and cannot be combined with other entries", corsOriginAll)
+			}
+			if authMethod == constant.ConfigAuthModeNone {
+				return fmt.Errorf("'%s' in CORS_ALLOW_ORIGINS gives every website access without authentication, set AUTH_MODE or list every origin in full", corsOriginAll)
 			}
 			continue
 		}
