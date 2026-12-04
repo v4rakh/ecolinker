@@ -3,12 +3,12 @@ package service
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"git.myservermanager.com/varakh/ecolinker/internal/meta"
 	"git.myservermanager.com/varakh/ecolinker/internal/server/config"
 	"git.myservermanager.com/varakh/ecolinker/internal/service_error"
-	"git.myservermanager.com/varakh/ecolinker/internal/str"
 	"github.com/Depado/ginprom"
 	"github.com/gin-gonic/gin"
 )
@@ -24,6 +24,7 @@ type customCounters struct {
 
 var (
 	ErrPrometheusMetricAlreadyRegistered = service_error.NewServiceError(service_error.ErrCodeConflict, errors.New("metric already exists"))
+	ErrPrometheusMetricLabelsDiffer      = service_error.NewServiceError(service_error.ErrCodeConflict, errors.New("metric already exists with different labels"))
 )
 
 type PrometheusService struct {
@@ -102,7 +103,10 @@ func (s *PrometheusService) RegisterGauge(name string, help string, labels []str
 	s.customGauges.Lock()
 	defer s.customGauges.Unlock()
 
-	if _, exists := s.customGauges.values[name]; exists && str.AllContained(s.customGauges.values[name], labels) {
+	if registered, exists := s.customGauges.values[name]; exists {
+		if !slices.Equal(registered, labels) {
+			return ErrPrometheusMetricLabelsDiffer
+		}
 		return ErrPrometheusMetricAlreadyRegistered
 	}
 
@@ -130,7 +134,10 @@ func (s *PrometheusService) RegisterCounter(name string, help string, labels []s
 	s.customCounters.Lock()
 	defer s.customCounters.Unlock()
 
-	if _, exists := s.customCounters.values[name]; exists && str.AllContained(s.customCounters.values[name], labels) {
+	if registered, exists := s.customCounters.values[name]; exists {
+		if !slices.Equal(registered, labels) {
+			return ErrPrometheusMetricLabelsDiffer
+		}
 		return ErrPrometheusMetricAlreadyRegistered
 	}
 

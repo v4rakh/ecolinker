@@ -83,6 +83,9 @@ func (s *Server) Start(ctx context.Context) {
 	} else if cfg.Prometheus.Enabled && !separatePromServer {
 		prometheusService = service.NewPrometheusService(appRouter, cfg.Prometheus)
 		log.Info().Msg("Starting embedded Prometheus server")
+	} else {
+		// ignores all metrics
+		prometheusService = service.NewPrometheusService(appRouter, cfg.Prometheus)
 	}
 	if cfg.Prometheus.Enabled {
 		// always instrument tracking for the meta router

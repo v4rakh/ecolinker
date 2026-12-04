@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -414,15 +411,12 @@ func (s *CollectorService) run(ctx context.Context, c *model.Collector) { //noli
 
 			metricKey := fmt.Sprintf("%s_%s", strings.ToLower(meta.Name), valueMap.Key)
 
-			metricLabelKeys := make([]string, 0, 2+len(valueMap.Indices))
-			metricLabelKeys = append(metricLabelKeys, "collector", metricLabelDevice)
-			metricLabelKeys = append(metricLabelKeys, slices.Collect(maps.Keys(valueMap.Indices))...)
-			metricLabelValues := []string{c.ID.String(), c.DeviceSN}
+			indexNames, indexValues := valueMap.labels()
 
-			indicesValues := slices.Collect(maps.Values(valueMap.Indices))
-			for _, v := range indicesValues {
-				metricLabelValues = append(metricLabelValues, strconv.Itoa(v))
-			}
+			metricLabelKeys := make([]string, 0, 2+len(indexNames))
+			metricLabelKeys = append(metricLabelKeys, "collector", metricLabelDevice)
+			metricLabelKeys = append(metricLabelKeys, indexNames...)
+			metricLabelValues := append([]string{c.ID.String(), c.DeviceSN}, indexValues...)
 
 			if promErr := s.prometheusService.RegisterGauge(metricKey, metricHelp, metricLabelKeys); promErr != nil {
 				if !errors.Is(promErr, ErrPrometheusMetricAlreadyRegistered) {

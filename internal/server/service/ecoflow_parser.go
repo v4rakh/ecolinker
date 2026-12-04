@@ -2,7 +2,9 @@ package service
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 )
 
@@ -10,6 +12,16 @@ type stringIndexValueMap struct {
 	Key     string         `json:"key"`
 	Indices map[string]int `json:"indices"`
 	Value   interface{}    `json:"value"`
+}
+
+// labels returns the names and values of the indices in matching order
+func (v stringIndexValueMap) labels() ([]string, []string) {
+	names := slices.Sorted(maps.Keys(v.Indices))
+	values := make([]string, 0, len(names))
+	for _, name := range names {
+		values = append(values, strconv.Itoa(v.Indices[name]))
+	}
+	return names, values
 }
 
 // extractIndicesAndValueList transforms indices and values from a map to list

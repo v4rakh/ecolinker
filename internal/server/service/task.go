@@ -36,10 +36,13 @@ func NewTaskService(ac *config.App, lc *config.Lock) (*TaskService, error) {
 	successEventListener := gocron.AfterJobRuns(func(jobID uuid.UUID, jobName string) {
 		log.Debug().Msgf("Job '%s' (%v) finished", jobName, jobID)
 	})
+	panicEventListener := gocron.AfterJobRunsWithPanic(func(jobID uuid.UUID, jobName string, recoverData any) {
+		log.Error().Msgf("Job '%s' (%v) panicked: %v", jobName, jobID, recoverData)
+	})
 	beforeEventListener := gocron.BeforeJobRuns(func(jobID uuid.UUID, jobName string) {
 		log.Debug().Msgf("Job '%s' (%v) starts", jobName, jobID)
 	})
-	eventListenerOption := gocron.WithEventListeners(beforeEventListener, successEventListener, errorEventListener)
+	eventListenerOption := gocron.WithEventListeners(beforeEventListener, successEventListener, errorEventListener, panicEventListener)
 
 	// global scheduler options
 	schedulerOptions := []gocron.SchedulerOption{gocron.WithLocation(location), gocron.WithGlobalJobOptions(singletonModeOption, eventListenerOption)}

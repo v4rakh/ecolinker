@@ -15,17 +15,6 @@ func TestExtractValuesFromString(t *testing.T) {
 	a.Contains(valuesString, "val2")
 }
 
-func TestAllContained(t *testing.T) {
-	a := assert.New(t)
-	a.True(AllContained([]string{"a", "b"}, []string{"a", "b", "c"}))
-	a.True(AllContained([]string{"b", "a"}, []string{"a", "b", "c"}))
-	a.True(AllContained([]string{"b", "c", "a"}, []string{"a", "b", "c"}))
-	a.False(AllContained([]string{"c", "a"}, []string{"a"}))
-	a.True(AllContained([]string{}, []string{"a"}))
-	a.True(AllContained([]string{}, []string{}))
-	a.False(AllContained([]string{"a"}, []string{}))
-}
-
 func TestFindInSlice(t *testing.T) {
 	a := assert.New(t)
 	a.True(FindInSlice([]string{""}, ""))

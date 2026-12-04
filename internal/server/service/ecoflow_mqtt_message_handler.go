@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -43,6 +40,12 @@ func NewEcoFlowMqttMessageHandler(deviceSN string, topicKind constant.TopicKind,
 // HandleMessage handles quota EcoFlow mqtt messages
 func (h *EcoFlowMqttMessageHandler) HandleMessage(_ mqtt.Client, message mqtt.Message) {
 	go func() {
+		// a panic in a goroutine would stop the whole application
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error().Msgf("Processing message from topic '%s' panicked: %v", message.Topic(), r)
+			}
+		}()
 		h.processMessage(message)
 	}()
 }
@@ -133,16 +136,13 @@ func (h *EcoFlowMqttMessageHandler) processMessage(message mqtt.Message) {
 
 		metricKey := fmt.Sprintf("%s_%s", strings.ToLower(meta.Name), valueMap.Key)
 
-		metricLabelKeys := make([]string, 0, 1+len(valueMap.Indices))
+		indexNames, indexValues := valueMap.labels()
+
+		metricLabelKeys := make([]string, 0, 1+len(indexNames))
 		metricLabelKeys = append(metricLabelKeys, metricLabelDevice)
-		metricLabelKeys = append(metricLabelKeys, slices.Collect(maps.Keys(valueMap.Indices))...)
+		metricLabelKeys = append(metricLabelKeys, indexNames...)
 
-		metricLabelValues := []string{h.DeviceSN}
-
-		indicesValues := slices.Collect(maps.Values(valueMap.Indices))
-		for _, v := range indicesValues {
-			metricLabelValues = append(metricLabelValues, strconv.Itoa(v))
-		}
+		metricLabelValues := append([]string{h.DeviceSN}, indexValues...)
 
 		if promErr := h.prometheusService.RegisterGauge(metricKey, metricHelp, metricLabelKeys); promErr != nil {
 			if !errors.Is(promErr, ErrPrometheusMetricAlreadyRegistered) {
