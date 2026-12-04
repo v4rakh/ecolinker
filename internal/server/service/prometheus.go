@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	"git.myservermanager.com/varakh/ecolinker/internal/meta"
 	"git.myservermanager.com/varakh/ecolinker/internal/server/config"
 	"git.myservermanager.com/varakh/ecolinker/internal/service_error"
 	"git.myservermanager.com/varakh/ecolinker/internal/str"
@@ -43,9 +44,13 @@ func NewPrometheusService(e *gin.Engine, c *config.Prometheus) *PrometheusServic
 	}
 
 	path := fmt.Sprintf("%s%s", c.BasePath, c.Path)
+	// clients control the Host header, every distinct value would create metrics which are never removed
+	hostFunc := ginprom.HostFunc(func(*gin.Context) string { return meta.Name })
+
 	if c.SecureTokenEnabled {
 		p = ginprom.New(
 			ginprom.Engine(e),
+			hostFunc,
 			ginprom.Namespace(""),
 			ginprom.Subsystem(""),
 			ginprom.Path(path),
@@ -55,6 +60,7 @@ func NewPrometheusService(e *gin.Engine, c *config.Prometheus) *PrometheusServic
 	} else {
 		p = ginprom.New(
 			ginprom.Engine(e),
+			hostFunc,
 			ginprom.Namespace(""),
 			ginprom.Subsystem(""),
 			ginprom.Ignore(path),
