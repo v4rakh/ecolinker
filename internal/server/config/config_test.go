@@ -21,3 +21,80 @@ func TestDatabaseSslDefaults(t *testing.T) {
 	require.NoError(t, envconfig.Process(t.Context(), &invalid))
 	require.Error(t, validate.ValidOrError(invalid))
 }
+func TestValidateCors(t *testing.T) {
+	tests := []struct {
+		name    string
+		origins []string
+		wantErr bool
+	}{
+		{name: "allow all", origins: []string{"*"}},
+		{name: "single origin", origins: []string{"https://app.example.com"}},
+		{name: "several origins", origins: []string{"https://app.example.com", "http://localhost:3000"}},
+		{name: "allow all mixed with an origin", origins: []string{"*", "https://app.example.com"}, wantErr: true},
+		{name: "wildcard subdomain", origins: []string{"https://*.example.com"}, wantErr: true},
+		{name: "wildcard suffix", origins: []string{"https://app.example.*"}, wantErr: true},
+		{name: "unanchored regex", origins: []string{`/https://app\.example\.com/`}, wantErr: true},
+		{name: "anchored regex", origins: []string{`/^https://app\.example\.com$/`}, wantErr: true},
+		{name: "regex with flag", origins: []string{`/https://app\.example\.com/i`}, wantErr: true},
+		{name: "one invalid among valid entries", origins: []string{"https://app.example.com", "https://*.example.com"}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateCors(&Cors{AllowOrigins: tt.origins})
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestBasicAuthCredentialsValidation(t *testing.T) {
+	tests := []struct {
+		name        string
+		credentials string
+		wantErr     bool
+	}{
+		{name: "single entry", credentials: "alice|secret"},
+		{name: "multiple entries", credentials: "alice|secret;bob|hunter2"},
+		{name: "empty", credentials: "", wantErr: true},
+		{name: "missing password", credentials: "alice|", wantErr: true},
+		{name: "missing username", credentials: "|secret", wantErr: true},
+		{name: "missing username and password", credentials: "|", wantErr: true},
+		{name: "blank password", credentials: "alice| ", wantErr: true},
+		{name: "blank username", credentials: " |secret", wantErr: true},
+		{name: "one invalid among valid entries", credentials: "alice|secret;bob|", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("AUTH_MODE", "basic_credentials")
+			t.Setenv("BASIC_AUTH_CREDENTIALS", tt.credentials)
+
+			var auth Auth
+			require.NoError(t, envconfig.Process(t.Context(), &auth))
+
+			err := validate.ValidOrError(auth)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestAuthModesWithoutCredentials(t *testing.T) {
+	var auth Auth
+	require.NoError(t, envconfig.Process(t.Context(), &auth))
+	require.NoError(t, validate.ValidOrError(auth))
+
+	t.Setenv("AUTH_MODE", "basic_single")
+	t.Setenv("BASIC_AUTH_USER", "alice")
+	t.Setenv("BASIC_AUTH_PASSWORD", "secret")
+	auth = Auth{}
+	require.NoError(t, envconfig.Process(t.Context(), &auth))
+	require.NoError(t, validate.ValidOrError(auth))
+}

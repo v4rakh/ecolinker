@@ -9,6 +9,7 @@ import (
 	"fmt"
 	golog "log"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -29,10 +30,15 @@ import (
 )
 
 const (
+	corsOriginAll = "*"
+
 	// the two SSL modes which consult a root certificate, every other mode ignores one
 	postgresSslModeVerifyCa   = "verify-ca"
 	postgresSslModeVerifyFull = "verify-full"
 )
+
+// corsOriginRegex mirrors the pattern gin-contrib/cors uses to recognise a regular expression origin
+var corsOriginRegex = regexp.MustCompile(`^/(.+)/[gimuy]?$`)
 
 //go:embed migrations_postgres/*.sql
 var migrationPostgresFS embed.FS
@@ -61,7 +67,7 @@ type Auth struct {
 	AuthMethod           constant.ConfigAuthMode `env:"AUTH_MODE,default=none"                         validate:"required,oneof=none basic_single basic_credentials"`
 	BasicAuthUser        string                  `env:"BASIC_AUTH_USER"                                validate:"required_if=AuthMethod basic_single"`
 	BasicAuthPassword    string                  `env:"BASIC_AUTH_PASSWORD"                            validate:"required_if=AuthMethod basic_single"`
-	BasicAuthCredentials map[string]string       `env:"BASIC_AUTH_CREDENTIALS,separator=|,delimiter=;" validate:"required_if=AuthMethod basic_credentials"`
+	BasicAuthCredentials map[string]string       `env:"BASIC_AUTH_CREDENTIALS,separator=|,delimiter=;" validate:"required_if=AuthMethod basic_credentials,dive,keys,required,endkeys,required"`
 }
 
 type EcoFlow struct {
@@ -177,6 +183,10 @@ func LoadFromEnvironment(ctx context.Context) (*Configuration, *gorm.DB) {
 	}
 	if err = validate.ValidOrError(c); err != nil {
 		log.Fatal().Err(err).Msg("Cannot validate configuration")
+	}
+
+	if err = validateCors(c.Cors); err != nil {
+		log.Fatal().Err(err).Msg("Cannot validate CORS configuration")
 	}
 
 	if err = validateDatabase(c.Database); err != nil {
@@ -368,6 +378,30 @@ func validateLock(c *Lock) error {
 	}
 
 	return validateCertificateFile("LOCK_REDIS_TLS_ROOT_CERT", c.RedisTlsRootCert)
+}
+
+// validateCors rejects origin lists which do not mean what they appear to mean. gin-contrib/cors turns
+// any "*" entry into allow-all, matches a slash-delimited entry as an UNANCHORED regular expression, and
+// ignores a "*" inside an entry entirely unless AllowWildcard is set, which ecolinker does not set.
+func validateCors(c *Cors) error {
+	for _, origin := range c.AllowOrigins {
+		if origin == corsOriginAll {
+			if len(c.AllowOrigins) > 1 {
+				return fmt.Errorf("'%s' in CORS_ALLOW_ORIGINS allows every origin and cannot be combined with other entries", corsOriginAll)
+			}
+			continue
+		}
+
+		if strings.Contains(origin, corsOriginAll) {
+			return fmt.Errorf("origin '%s' in CORS_ALLOW_ORIGINS matches nothing because wildcard origins are not supported, list every origin in full", origin)
+		}
+
+		if corsOriginRegex.MatchString(origin) {
+			return fmt.Errorf("origin '%s' in CORS_ALLOW_ORIGINS is a regular expression and is matched unanchored, so it also matches any origin merely containing it, list every origin in full", origin)
+		}
+	}
+
+	return nil
 }
 
 func configureLogger(cfg *Logging) {
