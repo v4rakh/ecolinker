@@ -2,12 +2,15 @@ package config
 
 import (
 	"context"
+	"crypto/x509"
 	"database/sql"
 	"embed"
 	"errors"
 	"fmt"
 	golog "log"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"git.myservermanager.com/varakh/ecolinker/internal/server/constant"
@@ -23,6 +26,12 @@ import (
 	zerologgorm "github.com/skynet2/zerolog-gorm"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+)
+
+const (
+	// the two SSL modes which consult a root certificate, every other mode ignores one
+	postgresSslModeVerifyCa   = "verify-ca"
+	postgresSslModeVerifyFull = "verify-full"
 )
 
 //go:embed migrations_postgres/*.sql
@@ -104,6 +113,8 @@ type Database struct {
 	PostgresTimeZone      string                      `env:"DB_POSTGRES_TZ,default=Etc/UTC"           validate:"required_if=Type postgres"`
 	PostgresUser          string                      `env:"DB_POSTGRES_USER"                         validate:"required_if=Type postgres"`
 	PostgresPassword      string                      `env:"DB_POSTGRES_PASSWORD"                     validate:"required_if=Type postgres"`
+	PostgresSslMode       string                      `env:"DB_POSTGRES_SSL_MODE,default=prefer"      validate:"required_if=Type postgres,oneof=disable allow prefer require verify-ca verify-full"`
+	PostgresSslRootCert   string                      `env:"DB_POSTGRES_SSL_ROOT_CERT"`
 	PostgresSlowThreshold time.Duration               `env:"DB_POSTGRES_SLOW_THRESHOLD,default=500ms" validate:"gte=0"`
 }
 
@@ -167,6 +178,10 @@ func LoadFromEnvironment(ctx context.Context) (*Configuration, *gorm.DB) {
 		log.Fatal().Err(err).Msg("Cannot validate configuration")
 	}
 
+	if err = validateDatabase(c.Database); err != nil {
+		log.Fatal().Err(err).Msg("Cannot validate database configuration")
+	}
+
 	var db *gorm.DB
 	var migrationDriver database.Driver
 	var migrationDatabaseName string
@@ -175,15 +190,9 @@ func LoadFromEnvironment(ctx context.Context) (*Configuration, *gorm.DB) {
 	log.Info().Msgf("Using database type '%s'", c.Database.Type)
 
 	if constant.ConfigDatabaseTypePostgres == c.Database.Type {
-		host := c.Database.PostgresHost
-		port := c.Database.PostgresPort
-		dbUser := c.Database.PostgresUser
-		dbPass := c.Database.PostgresPassword
-		dbName := c.Database.PostgresName
-		dbTZ := c.Database.PostgresTimeZone
-		migrationDatabaseName = dbName
+		migrationDatabaseName = c.Database.PostgresName
 
-		dsn := fmt.Sprintf("host=%v user=%v password=%v dbname=%v port=%v sslmode=disable TimeZone=%v", host, dbUser, dbPass, dbName, port, dbTZ)
+		dsn := postgresDsn(c.Database)
 
 		gormLog := zerologgorm.NewLogger(
 			zerologgorm.WithDefaultLogLevel(zerolog.DebugLevel),
@@ -271,6 +280,84 @@ func LoadFromEnvironment(ctx context.Context) (*Configuration, *gorm.DB) {
 	log.Info().Msgf("Configuration: Server %+v", c.Server)
 
 	return &c, db
+}
+
+// validateCertificateFile rejects a root certificate path which would fail in the handshake rather than at
+// startup, where the reason is still attributable to the setting which carries it.
+func validateCertificateFile(env string, path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("%s %q cannot be read: %w", env, path, err)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("%s %q is a directory, expected a PEM encoded certificate file", env, path)
+	}
+
+	raw, err := os.ReadFile(path) //nolint:gosec // the path is operator configuration
+	if err != nil {
+		return fmt.Errorf("%s %q cannot be read: %w", env, path, err)
+	}
+	if !x509.NewCertPool().AppendCertsFromPEM(raw) {
+		return fmt.Errorf("%s %q carries no PEM encoded certificate", env, path)
+	}
+
+	return nil
+}
+
+// validateDatabase rejects an SSL configuration which does not mean what it says. A root certificate is
+// only consulted in the two verify modes, and a path which cannot be read or carries no certificate would
+// otherwise surface as an opaque handshake failure on the first connection.
+func validateDatabase(c *Database) error {
+	if constant.ConfigDatabaseTypePostgres != c.Type {
+		return nil
+	}
+
+	// the time zone is the one DSN value which cannot be quoted, and the driver resolves it with LoadLocation
+	if _, err := time.LoadLocation(c.PostgresTimeZone); err != nil {
+		return fmt.Errorf("DB_POSTGRES_TZ %q is not a known time zone: %w", c.PostgresTimeZone, err)
+	}
+
+	if c.PostgresSslRootCert == "" {
+		return nil
+	}
+
+	if c.PostgresSslMode != postgresSslModeVerifyCa && c.PostgresSslMode != postgresSslModeVerifyFull {
+		return fmt.Errorf("DB_POSTGRES_SSL_ROOT_CERT is only consulted with DB_POSTGRES_SSL_MODE %q or %q, not %q", postgresSslModeVerifyCa, postgresSslModeVerifyFull, c.PostgresSslMode)
+	}
+
+	return validateCertificateFile("DB_POSTGRES_SSL_ROOT_CERT", c.PostgresSslRootCert)
+}
+
+// quotePostgresDsnValue quotes a value for the keyword form, so that one holding a space cannot truncate the
+// string and one shaped like a keyword cannot set the parameters after it, since a later keyword wins.
+func quotePostgresDsnValue(value string) string {
+	escaped := strings.ReplaceAll(value, `\`, `\\`)
+	escaped = strings.ReplaceAll(escaped, `'`, `\'`)
+
+	return `'` + escaped + `'`
+}
+
+// postgresDsn builds the connection string in the keyword form with every value quoted.
+//
+// A URL is the tidier shape but cannot be used: gorm.io/driver/postgres reads the time zone straight out of
+// the DSN with a regular expression and passes it to time.LoadLocation without decoding it, so a percent
+// encoded separator reaches Postgres verbatim and the connection fails. The time zone is therefore the one
+// value left literal, which is safe because validateDatabase rejects one LoadLocation cannot resolve.
+func postgresDsn(c *Database) string {
+	settings := []string{
+		"host=" + quotePostgresDsnValue(c.PostgresHost),
+		"port=" + strconv.Itoa(c.PostgresPort),
+		"user=" + quotePostgresDsnValue(c.PostgresUser),
+		"password=" + quotePostgresDsnValue(c.PostgresPassword),
+		"dbname=" + quotePostgresDsnValue(c.PostgresName),
+		"sslmode=" + quotePostgresDsnValue(c.PostgresSslMode),
+	}
+
+	if c.PostgresSslRootCert != "" {
+		settings = append(settings, "sslrootcert="+quotePostgresDsnValue(c.PostgresSslRootCert))
+	}
+
+	return strings.Join(append(settings, "TimeZone="+c.PostgresTimeZone), " ")
 }
 
 func configureLogger(cfg *Logging) {
