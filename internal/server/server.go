@@ -63,16 +63,8 @@ func (s *Server) Start(ctx context.Context) {
 	collectorRepo := repository.NewCollectorDbRepo(db)
 
 	// services init
-	lockService := service.NewLockMemService()
-	if cfg.Lock.RedisEnabled {
-		var e error
-		if lockService, e = service.NewLockRedisService(cfg.Lock); e != nil {
-			log.Fatal().Err(e).Msg("Failed to create lock service")
-		}
-	}
-
 	var taskService *service.TaskService
-	if taskService, err = service.NewTaskService(lockService, cfg.App, cfg.Lock); err != nil {
+	if taskService, err = service.NewTaskService(cfg.App, cfg.Lock); err != nil {
 		log.Fatal().Err(err).Msg("Task service creation failed")
 	}
 

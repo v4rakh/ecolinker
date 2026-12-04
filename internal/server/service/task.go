@@ -15,14 +15,13 @@ import (
 )
 
 type TaskService struct {
-	lockService LockService
-	appConfig   *config.App
-	lockConfig  *config.Lock
-	scheduler   gocron.Scheduler
+	appConfig  *config.App
+	lockConfig *config.Lock
+	scheduler  gocron.Scheduler
 }
 
 // NewTaskService constructs the service, ensuring bootstrapped connection to potential redis works
-func NewTaskService(l LockService, ac *config.App, lc *config.Lock) (*TaskService, error) {
+func NewTaskService(ac *config.App, lc *config.Lock) (*TaskService, error) {
 	var err error
 	var location *time.Location
 	if location, err = time.LoadLocation(ac.TimeZone); err != nil {
@@ -64,10 +63,9 @@ func NewTaskService(l LockService, ac *config.App, lc *config.Lock) (*TaskServic
 	scheduler, _ := gocron.NewScheduler(schedulerOptions...)
 
 	return &TaskService{
-		lockService: l,
-		appConfig:   ac,
-		lockConfig:  lc,
-		scheduler:   scheduler,
+		appConfig:  ac,
+		lockConfig: lc,
+		scheduler:  scheduler,
 	}, nil
 }
 
