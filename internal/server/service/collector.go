@@ -194,7 +194,7 @@ func (s *CollectorService) Update(id string, deviceSN string, kind constant.Coll
 		return nil, err
 	}
 
-	s.taskService.CancelByTag(s.runIdentifier(oldEntity.ID))
+	s.stop(oldEntity)
 
 	log.Debug().Msgf("Modified collector '%v'", id)
 
@@ -220,7 +220,7 @@ func (s *CollectorService) Delete(id string) error {
 		return err
 	}
 
-	s.taskService.CancelByTag(s.runIdentifier(e.ID))
+	s.stop(e)
 
 	log.Debug().Msgf("Deleted collector '%v'", id)
 
@@ -263,6 +263,11 @@ func (s *CollectorService) start(c *model.Collector) error {
 	}
 
 	return nil
+}
+
+// stop stops a collector
+func (s *CollectorService) stop(c *model.Collector) {
+	s.taskService.CancelByTag(s.runIdentifier(c.ID))
 }
 
 // run runs a collector
@@ -431,7 +436,7 @@ func (s *CollectorService) run(ctx context.Context, c *model.Collector) { //noli
 		}
 	default:
 		log.Error().Msgf("No collector kind '%s' found", c.Kind)
-		s.taskService.CancelByTag(s.runIdentifier(c.ID))
+		s.stop(c)
 		return
 	}
 }

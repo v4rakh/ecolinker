@@ -89,7 +89,7 @@ func (s *MqttSubscriptionWriteService) Delete(id string) error {
 		return err
 	}
 
-	s.ecoFlowMqttTask.Subscribe(e.DeviceSN, constant.TopicKind(e.TopicKind))
+	s.ecoFlowMqttTask.Unsubscribe(e.DeviceSN, constant.TopicKind(e.TopicKind))
 
 	log.Debug().Msgf("Deleted MQTT subscription '%v'", id)
 

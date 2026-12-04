@@ -101,12 +101,13 @@ func (s *Server) Start(ctx context.Context) {
 
 	ecoFlowMqttTask := service.NewEcoFlowMqttTask(ecoFlowMqttService, mqttForwardService, prometheusService, taskService, cfg.EcoFlow)
 	mqttSubWriteService := service.NewMqttSubscriptionWriteService(mqttSubReadService, ecoFlowMqttTask, mqttSubRepo)
-	deviceService := service.NewDeviceService(mqttSubReadService, ecoFlowMqttTask, deviceRepo)
 
 	collectorService := service.NewCollectorService(ecoFlowHttpService, mqttForwardService, taskService, prometheusService, collectorRepo)
 	if err = collectorService.Init(); err != nil {
 		log.Fatal().Err(err).Msg("Collector service initialization failed")
 	}
+
+	deviceService := service.NewDeviceService(mqttSubReadService, ecoFlowMqttTask, collectorService, deviceRepo)
 
 	prometheusTask := service.NewPrometheusTask(cfg.Prometheus, ecoFlowMqttService, mqttForwardService, prometheusService, taskService)
 	if err = prometheusTask.Init(); err != nil {

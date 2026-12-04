@@ -13,13 +13,15 @@ import (
 type DeviceService struct {
 	mqttSubReadService *MqttSubscriptionReadService
 	ecoFlowMqttTask    *EcoFlowMqttTask
+	collectorService   *CollectorService
 	repo               repository.DeviceRepository
 }
 
-func NewDeviceService(m *MqttSubscriptionReadService, t *EcoFlowMqttTask, r repository.DeviceRepository) *DeviceService {
+func NewDeviceService(m *MqttSubscriptionReadService, t *EcoFlowMqttTask, c *CollectorService, r repository.DeviceRepository) *DeviceService {
 	return &DeviceService{
 		mqttSubReadService: m,
 		ecoFlowMqttTask:    t,
+		collectorService:   c,
 		repo:               r,
 	}
 }
@@ -101,12 +103,22 @@ func (s *DeviceService) Delete(id string) error {
 		return err
 	}
 
+	// the database deletes these together with the device
+	var collectors []*model.Collector
+	if collectors, err = s.collectorService.Get(device.SN); err != nil {
+		return err
+	}
+
 	if _, err = s.repo.Delete(id); err != nil {
 		return err
 	}
 
 	for _, sub := range mqttSubscriptions {
-		s.ecoFlowMqttTask.Subscribe(sub.DeviceSN, constant.TopicKind(sub.TopicKind))
+		s.ecoFlowMqttTask.Unsubscribe(sub.DeviceSN, constant.TopicKind(sub.TopicKind))
+	}
+
+	for _, c := range collectors {
+		s.collectorService.stop(c)
 	}
 
 	log.Debug().Msgf("Deleted device '%v'", id)
