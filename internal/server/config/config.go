@@ -125,10 +125,11 @@ type Lock struct {
 	RedisDbName         int           `env:"LOCK_REDIS_DB_NAME,default=0"             validate:"numeric,gte=0"`
 	RedisUsername       string        `env:"LOCK_REDIS_USERNAME"`
 	RedisPassword       string        `env:"LOCK_REDIS_PASSWORD"`
+	RedisTlsEnabled     bool          `env:"LOCK_REDIS_TLS_ENABLED,default=false"`
+	RedisTlsRootCert    string        `env:"LOCK_REDIS_TLS_ROOT_CERT"`
 	RedisTaskTries      int           `env:"LOCK_REDIS_TASK_LOCK_TRIES,default=1"     validate:"required_if=RedisEnabled true,numeric,gte=1"`
 	RedisTaskLockAtMost time.Duration `env:"LOCK_REDIS_TASK_LOCK_AT_MOST,default=30s" validate:"required_if=RedisEnabled true,gte=0"`
 	RedisTaskRetryDelay time.Duration `env:"LOCK_REDIS_TASK_RETRY_DELAY,default=5s"   validate:"required_if=RedisEnabled true,gte=0"`
-	RedisUrl            string
 }
 
 type Prometheus struct {
@@ -180,6 +181,10 @@ func LoadFromEnvironment(ctx context.Context) (*Configuration, *gorm.DB) {
 
 	if err = validateDatabase(c.Database); err != nil {
 		log.Fatal().Err(err).Msg("Cannot validate database configuration")
+	}
+
+	if err = validateLock(c.Lock); err != nil {
+		log.Fatal().Err(err).Msg("Cannot validate lock configuration")
 	}
 
 	var db *gorm.DB
@@ -257,15 +262,6 @@ func LoadFromEnvironment(ctx context.Context) (*Configuration, *gorm.DB) {
 		}
 
 		log.Info().Msg("Applied all necessary database migration steps successfully")
-	}
-
-	// custom defaults and validation
-	if c.Lock.RedisEnabled {
-		if c.Lock.RedisUsername != "" && c.Lock.RedisPassword != "" {
-			c.Lock.RedisUrl = fmt.Sprintf("redis://%s:%s@%s:%d/%d", c.Lock.RedisUsername, c.Lock.RedisPassword, c.Lock.RedisHost, c.Lock.RedisPort, c.Lock.RedisDbName)
-		} else {
-			c.Lock.RedisUrl = fmt.Sprintf("redis://%s:%d/%d", c.Lock.RedisHost, c.Lock.RedisPort, c.Lock.RedisDbName)
-		}
 	}
 
 	log.Info().Msgf("Configuration: App %+v", c.App)
@@ -358,6 +354,20 @@ func postgresDsn(c *Database) string {
 	}
 
 	return strings.Join(append(settings, "TimeZone="+c.PostgresTimeZone), " ")
+}
+
+// validateLock rejects a Redis TLS configuration which does not mean what it says. Redis has no in-protocol
+// upgrade, so a root certificate without TLS enabled is never consulted.
+func validateLock(c *Lock) error {
+	if c.RedisTlsRootCert == "" {
+		return nil
+	}
+
+	if !c.RedisTlsEnabled {
+		return errors.New("LOCK_REDIS_TLS_ROOT_CERT is only consulted with LOCK_REDIS_TLS_ENABLED=true")
+	}
+
+	return validateCertificateFile("LOCK_REDIS_TLS_ROOT_CERT", c.RedisTlsRootCert)
 }
 
 func configureLogger(cfg *Logging) {
