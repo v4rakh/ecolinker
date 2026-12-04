@@ -14,6 +14,12 @@ import (
 )
 
 func AbortWithValidatorPayload(c *gin.Context, err error) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		c.Header(httpcommons.HeaderContentType, httpcommons.HeaderContentTypeApplicationJson)
+		_ = c.AbortWithError(http.StatusRequestEntityTooLarge, service_error.NewServiceError(service_error.ErrCodeIllegalArgument, err))
+		return
+	}
+
 	var errs validator.ValidationErrors
 	errors.As(err, &errs)
 

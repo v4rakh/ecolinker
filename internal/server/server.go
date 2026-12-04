@@ -175,6 +175,7 @@ func (s *Server) Start(ctx context.Context) {
 			}
 		}
 	}
+	appHandler = http.MaxBytesHandler(appHandler, cfg.Server.MaxBodySize)
 
 	appSrv := s.newServer(appHandler, fmt.Sprintf("%s:%d", cfg.Server.Listen, cfg.Server.Port), cfg.Server.ReadHeaderTimeout)
 	prometheusSrv := s.newServer(prometheusHandler, fmt.Sprintf("%s:%d", cfg.Prometheus.Listen, cfg.Prometheus.Port), cfg.Server.ReadHeaderTimeout)
