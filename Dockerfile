@@ -37,6 +37,9 @@ LABEL maintainer="Varakh <varakh@varakh.de>" \
 # Run as non-root user (required for OpenShift restricted SCC)
 USER 65532:0
 
+# Listen on all interfaces, otherwise published ports are not reachable
+ENV SERVER_LISTEN="" PROMETHEUS_LISTEN=""
+
 # Expose HTTP port
 ENV SERVER_PORT=8080
 EXPOSE ${SERVER_PORT}

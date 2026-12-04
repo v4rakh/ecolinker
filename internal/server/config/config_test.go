@@ -105,3 +105,21 @@ func TestValidateCorsRejectsAllowAllWithoutAuthentication(t *testing.T) {
 	require.NoError(t, validateCors(&Cors{AllowOrigins: []string{"https://app.example.com"}}, constant.ConfigAuthModeNone))
 	require.NoError(t, validateCors(&Cors{}, constant.ConfigAuthModeNone))
 }
+
+// TestListenDefaults pins that only an explicitly empty address, as set in the Dockerfile, listens on all interfaces.
+func TestListenDefaults(t *testing.T) {
+	var s Server
+	var p Prometheus
+	require.NoError(t, envconfig.Process(t.Context(), &s))
+	require.NoError(t, envconfig.Process(t.Context(), &p))
+	require.Equal(t, "127.0.0.1", s.Listen)
+	require.Equal(t, "127.0.0.1", p.Listen)
+
+	t.Setenv("SERVER_LISTEN", "")
+	t.Setenv("PROMETHEUS_LISTEN", "")
+	s, p = Server{}, Prometheus{}
+	require.NoError(t, envconfig.Process(t.Context(), &s))
+	require.NoError(t, envconfig.Process(t.Context(), &p))
+	require.Empty(t, s.Listen)
+	require.Empty(t, p.Listen)
+}

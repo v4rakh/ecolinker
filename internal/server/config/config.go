@@ -93,7 +93,7 @@ type MqttForward struct {
 
 type Server struct {
 	Port              int           `env:"SERVER_PORT,default=8080"               validate:"gte=1"`
-	Listen            string        `env:"SERVER_LISTEN"`
+	Listen            string        `env:"SERVER_LISTEN,default=127.0.0.1"`
 	AllowedHosts      []string      `env:"SERVER_ALLOWED_HOSTS"`
 	BasePath          string        `env:"SERVER_BASE_PATH,default=/"             validate:"required"`
 	TlsEnabled        bool          `env:"SERVER_TLS_ENABLED,default=false"`
@@ -142,7 +142,7 @@ type Lock struct {
 type Prometheus struct {
 	Enabled            bool          `env:"PROMETHEUS_ENABLED,default=true"`
 	Port               int           `env:"PROMETHEUS_PORT,default=8080"                  validate:"required_if=Enabled true,gte=1"`
-	Listen             string        `env:"PROMETHEUS_LISTEN"`
+	Listen             string        `env:"PROMETHEUS_LISTEN,default=127.0.0.1"`
 	BasePath           string        `env:"PROMETHEUS_BASE_PATH,default=/"                validate:"required_if=Enabled true"`
 	Path               string        `env:"PROMETHEUS_METRICS_PATH,default=/metrics"      validate:"required_if=Enabled true"`
 	SecureTokenEnabled bool          `env:"PROMETHEUS_SECURE_TOKEN_ENABLED,default=false"`
