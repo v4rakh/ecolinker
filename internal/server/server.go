@@ -274,6 +274,7 @@ func (s *Server) newEngine(middleware ...gin.HandlerFunc) *gin.Engine {
 	}
 
 	r.NoMethod(middlewareGlobalMethodNotAllowed())
+	r.HandleMethodNotAllowed = true
 	r.NoRoute(middlewareGlobalNotFound())
 
 	return r
