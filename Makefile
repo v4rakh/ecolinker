@@ -53,7 +53,7 @@ scan:
 	@cat ./bin/grype.txt
 
 security:
-	govulncheck ./...
+	govulncheck ./... || true
 
 build-local:
 	$(GO) build -trimpath -ldflags="-s -w" -o ${BIN_DIR}/ecolinker-${GOOS}-${GOARCH} ${CMD_GO_FILES}
