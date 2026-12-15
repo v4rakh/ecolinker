@@ -3,9 +3,9 @@ package server
 import (
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"runtime/debug"
-	"strings"
 
 	"git.myservermanager.com/varakh/ecolinker/internal/api"
 	httpcommons "git.myservermanager.com/varakh/ecolinker/internal/http"
@@ -110,7 +110,8 @@ func middlewareGlobalMethodNotAllowed() gin.HandlerFunc {
 // middlewareEnforceJsonContentType enforces JSON content type
 func middlewareEnforceJsonContentType() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.Request.Method != http.MethodOptions && !strings.HasPrefix(c.GetHeader(httpcommons.HeaderContentType), httpcommons.HeaderContentTypeApplicationJson) {
+		mt, _, err := mime.ParseMediaType(c.GetHeader(httpcommons.HeaderContentType))
+		if c.Request.Method != http.MethodOptions && (err != nil || mt != httpcommons.HeaderContentTypeApplicationJson) {
 			c.AbortWithStatusJSON(http.StatusBadRequest, api.NewErrorResponseWithStatusAndMessage(service_error.ErrCodeIllegalArgument.String(), "content-type must be application/json"))
 			return
 		}
