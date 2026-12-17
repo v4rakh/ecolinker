@@ -15,8 +15,6 @@ jobs:
         name: Native - build
       - uses: ./.forgejo/actions/native-scan
         name: Native - scan
-      - uses: ./.forgejo/actions/oci-prepare
-        name: OCI - prepare
       - uses: ./.forgejo/actions/oci-release
         name: OCI - release
         with:

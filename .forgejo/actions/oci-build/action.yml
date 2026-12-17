@@ -4,4 +4,6 @@ runs:
     - name: OCI - build
       shell: bash
       run: |
-        docker buildx build --no-cache -t git.myservermanager.com/varakh/ecolinker:${{ github.sha }} -f Dockerfile .
+        nix build .#oci
+        docker load < result
+        docker tag ecolinker:build git.myservermanager.com/${{ github.repository_owner }}/ecolinker:${{ github.sha }}

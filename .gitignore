@@ -25,3 +25,7 @@ coverage.out
 .run
 *.iws
 out/
+
+### AI ###
+.claude/*local*
+.agents/

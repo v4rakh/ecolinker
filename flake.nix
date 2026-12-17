@@ -20,24 +20,59 @@
       ];
 
       perSystem =
-        { pkgs, ... }:
+        { pkgs, config, ... }:
         let
           version = "0.5.1";
         in
         {
-          packages = {
-            default = pkgs.buildGoModule {
-              pname = "ecolinker";
-              version = version;
-              pwd = ./.;
-              src = ./.;
-              go = pkgs.go_1_26;
-              doCheck = false;
-              vendorHash = "sha256-OJpON4EejLnHQJXZQnt7UEywRwkK+RHjTnk/mrlA5ts=";
-              ldflags = [
-                "-s"
-                "-w"
+          packages.server = pkgs.buildGoModule {
+            pname = "ecolinker";
+            inherit version;
+            src = ./.;
+            go = pkgs.go_1_26;
+            doCheck = false;
+            env.CGO_ENABLED = "0";
+            ldflags = [
+              "-s"
+              "-w"
+            ];
+            vendorHash = "sha256-OJpON4EejLnHQJXZQnt7UEywRwkK+RHjTnk/mrlA5ts=";
+          };
+
+          packages.default = config.packages.server;
+
+          packages.oci = pkgs.dockerTools.buildLayeredImage {
+            name = "ecolinker";
+            tag = "build";
+            contents = [ pkgs.cacert ];
+            config = {
+              Entrypoint = [ "${config.packages.server}/bin/ecolinker" ];
+              Cmd = [
+                "server"
+                "serve"
               ];
+              User = "65532:0";
+              Env = [
+                # listen on all interfaces, otherwise published ports are not reachable
+                "SERVER_LISTEN="
+                "PROMETHEUS_LISTEN="
+                "SERVER_PORT=8080"
+                "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+                # time.LoadLocation needs the zone database, which the distroless base used to provide
+                "ZONEINFO=${pkgs.tzdata}/share/zoneinfo"
+              ];
+              ExposedPorts = {
+                "8080/tcp" = { };
+              };
+              Labels = {
+                "maintainer" = "Varakh <varakh@varakh.de>";
+                "description" = "ecolinker";
+                "org.opencontainers.image.authors" = "Varakh";
+                "org.opencontainers.image.vendor" = "Varakh";
+                "org.opencontainers.image.title" = "ecolinker";
+                "org.opencontainers.image.description" = "ecolinker";
+                "org.opencontainers.image.source" = "https://git.myservermanager.com/varakh/ecolinker";
+              };
             };
           };
 

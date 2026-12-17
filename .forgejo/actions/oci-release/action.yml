@@ -29,4 +29,9 @@ runs:
     - name: OCI - build and push
       shell: bash
       run: |
-        docker buildx build --push --no-cache -t git.myservermanager.com/varakh/ecolinker:latest -t git.myservermanager.com/varakh/ecolinker:${{ inputs.version }} -f Dockerfile .
+        nix build .#oci
+        docker load < result
+        docker tag ecolinker:build ${{ inputs.registryFQDN }}/${{ github.repository_owner }}/ecolinker:${{ inputs.version }}
+        docker tag ecolinker:build ${{ inputs.registryFQDN }}/${{ github.repository_owner }}/ecolinker:latest
+        docker push ${{ inputs.registryFQDN }}/${{ github.repository_owner }}/ecolinker:${{ inputs.version }}
+        docker push ${{ inputs.registryFQDN }}/${{ github.repository_owner }}/ecolinker:latest

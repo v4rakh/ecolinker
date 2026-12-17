@@ -759,7 +759,7 @@ For the full setup, you need the following tools:
 Quick start is to a terminal and run:
 
 ```shell
-make run
+make dev-server
 ```
 
 ### Git workflow

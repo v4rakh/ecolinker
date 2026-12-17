@@ -13,7 +13,5 @@ jobs:
         name: Native - security
       - uses: ./.forgejo/actions/native-test
         name: Native - test
-      - uses: ./.forgejo/actions/oci-prepare
-        name: OCI - prepare
       - uses: ./.forgejo/actions/oci-build
         name: OCI - build

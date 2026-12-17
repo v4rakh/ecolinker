@@ -106,7 +106,7 @@ func TestValidateCorsRejectsAllowAllWithoutAuthentication(t *testing.T) {
 	require.NoError(t, validateCors(&Cors{}, constant.ConfigAuthModeNone))
 }
 
-// TestListenDefaults pins that only an explicitly empty address, as set in the Dockerfile, listens on all interfaces.
+// TestListenDefaults pins that only an explicitly empty address, as set in the container image, listens on all interfaces.
 func TestListenDefaults(t *testing.T) {
 	var s Server
 	var p Prometheus
