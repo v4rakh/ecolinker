@@ -36,7 +36,7 @@
               "-s"
               "-w"
             ];
-            vendorHash = "sha256-reu4IDdZ6y239UxsNVDTW67+c16GuV1gs0IvwMTZXpg=";
+            vendorHash = "sha256-PBwCBzGzjcKQt90F/sLiQ7HmHiZknH+Z7U+cLAENIS0=";
           };
 
           packages.default = config.packages.server;
