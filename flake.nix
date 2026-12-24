@@ -31,7 +31,7 @@
           ...
         }:
         let
-          version = "0.5.1";
+          version = "0.5.2";
         in
         {
           packages.server = pkgs.buildGoModule {
